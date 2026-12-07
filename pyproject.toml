@@ -4,7 +4,7 @@ build-backend="hatchling.build"
 
 [project]
 name="dcc-mcp-forma3d"
-version="0.1.0"
+version="0.2.0"
 description="DCC-MCP adapter for the Forma headless 3D modeling CLI: strict eval, verified export, and deterministic render"
 readme="README.md"
 requires-python=">=3.7"
