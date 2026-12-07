@@ -1,0 +1,77 @@
+[build-system]
+requires=["hatchling>=1.17"]
+build-backend="hatchling.build"
+
+[project]
+name="dcc-mcp-forma3d"
+version="0.1.0"
+description="DCC-MCP adapter for the Forma headless 3D modeling CLI: strict eval, verified export, and deterministic render"
+readme="README.md"
+requires-python=">=3.7"
+license={text="MIT"}
+authors=[{name="loonghao",email="hal.long@outlook.com"}]
+keywords=["forma","cad","3d-modeling","headless","dcc","mcp","automation"]
+classifiers=[
+  "Development Status :: 4 - Beta",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.7",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: OS Independent",
+]
+dependencies=["dcc-mcp-core>=0.22.2,<1.0.0","importlib-metadata>=4.13,<7; python_version<'3.8'"]
+
+[project.urls]
+Homepage="https://github.com/dcc-mcp/dcc-mcp-forma3d"
+Repository="https://github.com/dcc-mcp/dcc-mcp-forma3d"
+Issues="https://github.com/dcc-mcp/dcc-mcp-forma3d/issues"
+
+[project.optional-dependencies]
+test=[
+  "pytest>=7.4,<8; python_version<'3.8'",
+  "pytest>=8; python_version>='3.8'",
+  "ruff>=0.8",
+  "PyYAML>=6",
+  "jsonschema==4.17.3; python_version<'3.8'",
+  "jsonschema>=4.18; python_version>='3.8'",
+]
+dev=[
+  "pytest>=7.4,<8; python_version<'3.8'",
+  "pytest>=8; python_version>='3.8'",
+  "ruff>=0.8",
+  "PyYAML>=6",
+  "jsonschema==4.17.3; python_version<'3.8'",
+  "jsonschema>=4.18; python_version>='3.8'",
+  "build>=1.2",
+  "twine>=6",
+]
+
+[project.scripts]
+dcc-mcp-forma3d="dcc_mcp_forma3d.server:main"
+
+[project.entry-points."dcc_mcp.adapters"]
+forma3d="dcc_mcp_forma3d:Forma3dMcpServer"
+
+[tool.hatch.build.targets.wheel]
+packages=["src/dcc_mcp_forma3d"]
+artifacts=["src/dcc_mcp_forma3d/skills/**"]
+
+[tool.hatch.build.targets.sdist]
+exclude=["docs/**/*.png", "docs/**/*.svg", "docs/**/*.webp"]
+
+[tool.pytest.ini_options]
+testpaths=["tests"]
+pythonpath=["src","."]
+markers=["forma: requires a real Forma CLI"]
+
+[tool.ruff.lint]
+select=["E","F","I","B"]
+
+[tool.ruff]
+line-length=100
+target-version="py37"

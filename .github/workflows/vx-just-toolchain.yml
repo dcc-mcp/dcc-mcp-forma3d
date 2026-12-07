@@ -1,0 +1,13 @@
+name: vx toolchain
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [vx.toml, justfile, .github/workflows/vx-just-toolchain.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    uses: dcc-mcp/.github/.github/workflows/vx-just-toolchain.yml@main

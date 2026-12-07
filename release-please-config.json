@@ -1,0 +1,15 @@
+{
+  "packages": {
+    ".": {
+      "release-type": "python",
+      "package-name": "dcc-mcp-forma3d",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": false,
+      "extra-files": [
+        {"type": "toml", "path": "pyproject.toml", "jsonpath": "$.project.version"},
+        {"type": "generic", "path": "src/dcc_mcp_forma3d/__version__.py"},
+        {"type": "generic", "path": "src/dcc_mcp_forma3d/skills/forma3d-pipeline/SKILL.md"}
+      ]
+    }
+  }
+}

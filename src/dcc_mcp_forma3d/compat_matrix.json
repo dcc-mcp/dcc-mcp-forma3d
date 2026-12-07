@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "host": "forma",
+  "matrix_version": "2026-12-07",
+  "notes": "Single source of truth for Forma CLI support. Read by dcc_mcp_forma3d.compat (service side) and by doctor.py (lifecycle side). Forma uses semantic versions MAJOR.MINOR.PATCH. A version outside supported_ranges is rejected explicitly; it is never silently downgraded. The adapter supervises the Forma CLI as an external process and never bundles the GPL-3.0 binary.",
+  "executable_names": [
+    "forma",
+    "forma.exe"
+  ],
+  "version_scheme": "MAJOR.MINOR.PATCH",
+  "supported_ranges": [
+    {
+      "id": "0.4.x",
+      "min_version": "0.4.0",
+      "max_version": "0.4.999",
+      "status": "supported",
+      "evidence": "Forma 0.4.6 CLI verified end-to-end: version/spec introspection, strict eval with manifold verification, GLB export, and PNG render with read-back plus SHA-256.",
+      "ci_matrix_entry": "forma-v0.4.6"
+    }
+  ],
+  "breaking_changes": []
+}

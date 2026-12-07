@@ -1,0 +1,132 @@
+tools:
+  - name: get_status
+    description: Verify the Forma CLI, version, host-matrix verdict, workspace roots, and runtime limits.
+    source_file: scripts/get_status.py
+    input_schema: {type: object, properties: {}, additionalProperties: false}
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 30
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}
+
+  - name: get_capabilities
+    description: Report the Forma CLI commands, export formats, views, and units the adapter supports.
+    source_file: scripts/get_capabilities.py
+    input_schema: {type: object, properties: {}, additionalProperties: false}
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 30
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}
+
+  - name: inspect_source
+    description: Inspect a GLB/OBJ/STL artifact for invariants and compiled CAD facts without mutating it.
+    source_file: scripts/inspect_source.py
+    input_schema:
+      type: object
+      required: [path]
+      properties:
+        path: {type: string, minLength: 1, description: Absolute or workspace-relative artifact path.}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 120
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}
+
+  - name: validate_model
+    description: Evaluate a Forma-Pipe script with strict manifold verification and return a structured observation.
+    source_file: scripts/validate_model.py
+    input_schema:
+      type: object
+      required: [source]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144, description: Inline Forma-Pipe script.}
+        strict: {type: boolean, default: true}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [get_status]
+
+  - name: export_model
+    description: Evaluate a Forma-Pipe script and export a geometry artifact with atomic staging and SHA-256 read-back.
+    source_file: scripts/export_model.py
+    input_schema:
+      type: object
+      required: [source, output_path]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144}
+        output_path: {type: string, minLength: 1}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        format: {type: string, enum: [glb, obj, stl, 3mf, step, blend], default: glb}
+        strict: {type: boolean, default: true}
+        scene: {type: boolean, default: false}
+        overwrite: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false, deferred_hint: true}
+    call_examples:
+      - arguments: {source: "flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))", output_path: "build/flange.glb", format: glb}
+        note: Export a strict manifold flange as GLB.
+    next-tools:
+      on-failure: [validate_model, get_status]
+
+  - name: render_preview
+    description: Render a deterministic studio preview PNG from a Forma-Pipe script with read-back verification.
+    source_file: scripts/render_preview.py
+    input_schema:
+      type: object
+      required: [source, output_path]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144}
+        output_path: {type: string, minLength: 1}
+        view: {type: string, enum: [quad, front, back, right, left, top, iso], default: quad}
+        size: {type: integer, minimum: 64, maximum: 4096, default: 512}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        scene: {type: boolean, default: false}
+        overwrite: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [validate_model, get_capabilities]
+
+  - name: write_model_source
+    description: Create a new bounded self-contained .forma source file inside configured workspace roots and verify exact bytes. Reject existing files, traversal, and oversize input.
+    source_file: scripts/write_model_source.py
+    input_schema:
+      type: object
+      required: [output_path, source]
+      properties:
+        output_path: {type: string, minLength: 1, maxLength: 4096}
+        source: {type: string, minLength: 1, maxLength: 262144}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 10
+    annotations: {read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false, deferred_hint: false}

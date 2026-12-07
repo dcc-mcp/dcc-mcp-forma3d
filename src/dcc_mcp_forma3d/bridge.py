@@ -1,0 +1,362 @@
+"""Bounded Forma CLI bridge used by all skill tools.
+
+The adapter supervises an external ``forma`` CLI as a child process and exposes
+typed, single-purpose tools over it. It never passes arbitrary CLI flags from
+callers and never bundles the GPL-3.0 Forma binary.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Sequence
+
+from ._process import CommandResult, resolve_executable, run_bounded_command
+from .compat import SUPPORTED, classify_host, unsupported_reason
+from .write_contract import WriteVerificationError, stage_path, verify_and_commit
+
+_VERSION = re.compile(r"forma\s+(\d+\.\d+\.\d+)", re.I)
+_EXPORT_FORMATS = {"glb", "obj", "stl", "3mf", "step", "blend"}
+_VIEWS = {"quad", "front", "back", "right", "left", "top", "iso"}
+_UNITS = {"m", "cm", "mm", "um", "in", "ft"}
+
+
+class FormaError(RuntimeError):
+    """A bounded, user-actionable Forma adapter failure."""
+
+
+class FormaTimeoutError(FormaError):
+    """Forma did not complete before the configured deadline."""
+
+
+class FormaHostUnsupportedError(FormaError):
+    """The host version is outside the verified compatibility matrix."""
+
+    ERROR_CODES = {
+        "too_new": "forma_host_version_unverified",
+        "unlisted": "forma_host_version_unlisted",
+        "unknown": "forma_host_version_unparsable",
+        "too_old": "forma_host_version_unsupported",
+    }
+    ERROR_CODE_UNSUPPORTED = "forma_host_version_unsupported"
+
+    def __init__(self, verdict: Mapping[str, Any]):
+        self.verdict = dict(verdict)
+        self.error_code = self.ERROR_CODES.get(verdict.get("status"), self.ERROR_CODE_UNSUPPORTED)
+        super().__init__(unsupported_reason(verdict))
+
+
+def _roots_from_env(name: str) -> List[Path]:
+    value = os.environ.get(name, "")
+    roots = []
+    for item in value.split(os.pathsep):
+        item = item.strip()
+        if item:
+            roots.append(Path(item).expanduser().resolve())
+    return roots
+
+
+def _within(path: Path, roots: Sequence[Path]) -> bool:
+    candidate = os.path.normcase(os.path.abspath(str(path)))
+    for root in roots:
+        try:
+            common = os.path.commonpath((candidate, os.path.normcase(str(root))))
+            if common == os.path.normcase(str(root)):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _resolve_source(value: str, roots: Sequence[Path]) -> Path:
+    """Resolve a source path, enforcing the configured workspace boundaries."""
+    path = Path(value).expanduser()
+    if not path.is_absolute() and roots:
+        path = roots[0] / path
+    path = path.resolve()
+    if roots and not _within(path, roots):
+        raise FormaError("source path is outside DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+    if not path.is_file():
+        raise FormaError("source file does not exist: %s" % path.name)
+    return path
+
+
+def _resolve_output(value: str, roots: Sequence[Path]) -> Path:
+    path = Path(value).expanduser()
+    if not path.is_absolute() and roots:
+        path = roots[0] / path
+    path = path.resolve()
+    if roots and not _within(path, roots):
+        raise FormaError("output path is outside DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+    return path
+
+
+class FormaBridge:
+    """Typed wrapper around the external Forma CLI."""
+
+    def __init__(
+        self, executable: Optional[str] = None, env_var: str = "DCC_MCP_FORMA3D_EXECUTABLE"
+    ):
+        self._executable = executable or os.environ.get(env_var, "")
+        self._env_var = env_var
+        self._allowed_roots = _roots_from_env("DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+
+    @property
+    def allowed_roots(self) -> List[Path]:
+        return list(self._allowed_roots)
+
+    def executable(self) -> str:
+        found = resolve_executable(self._executable or None)
+        if found is None:
+            raise FormaError(
+                "Forma CLI not found; install it and set %s to its path" % self._env_var
+            )
+        return found
+
+    def _run(
+        self,
+        args: Sequence[str],
+        timeout_secs: float,
+        input_text: Optional[str] = None,
+    ) -> CommandResult:
+        argv = [self.executable()] + [str(a) for a in args]
+        result = run_bounded_command(argv, timeout_secs=timeout_secs, input_text=input_text)
+        if result.timed_out:
+            raise FormaTimeoutError("Forma command timed out after %ss" % timeout_secs)
+        return result
+
+    def get_status(self) -> Dict[str, Any]:
+        """Probe the CLI version, classify it, and report runtime limits."""
+        result = self._run(["version"], timeout_secs=30)
+        if result.returncode != 0:
+            raise FormaError(
+                "forma version failed: %s" % (result.stderr.strip() or "unknown error")
+            )
+        match = _VERSION.search(result.stdout)
+        version = match.group(1) if match else ""
+        verdict = classify_host(version)
+        return {
+            "executable": self.executable(),
+            "version": version,
+            "host_verdict": verdict,
+            "supported": verdict["status"] == SUPPORTED,
+            "allowed_roots": [str(root) for root in self._allowed_roots],
+            "timeout_default_secs": 600,
+        }
+
+    def require_supported_host(self) -> Dict[str, Any]:
+        status = self.get_status()
+        if not status["supported"]:
+            raise FormaHostUnsupportedError(status["host_verdict"])
+        return status
+
+    def _script_arg(self, source: str) -> str:
+        """Validate and resolve an inline script source or a source path."""
+        if not source or len(source) > 262144:
+            raise FormaError("source must be 1..262144 characters")
+        return source
+
+    def _write_output(
+        self,
+        args: Sequence[str],
+        output: str,
+        overwrite: bool,
+        timeout_secs: float,
+        input_text: str,
+    ) -> Dict[str, Any]:
+        target = _resolve_output(output, self._allowed_roots)
+        staged = stage_path(target)
+        if staged.exists():
+            staged.unlink()
+        full_args = list(args) + ["--out", str(staged)]
+        result = self._run(full_args, timeout_secs=timeout_secs, input_text=input_text)
+        try:
+            if result.returncode != 0:
+                raise FormaError(
+                    "forma command failed (exit %d): %s"
+                    % (result.returncode, result.stderr.strip() or result.stdout.strip())
+                )
+            return verify_and_commit(staged, target, overwrite)
+        except WriteVerificationError:
+            raise
+        finally:
+            if staged.exists():
+                staged.unlink()
+
+    def eval_model(
+        self,
+        source: str,
+        *,
+        unit: str = "m",
+        strict: bool = True,
+        scene: bool = False,
+        output: Optional[str] = None,
+        render: Optional[str] = None,
+        timeout_secs: float = 600,
+    ) -> Dict[str, Any]:
+        """Evaluate a Forma-Pipe script with strict manifold verification."""
+        if unit not in _UNITS:
+            raise FormaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+        self._script_arg(source)
+        args: List[str] = [
+            "eval",
+            "--json",
+            "--unit",
+            unit,
+            "--strict" if strict else "--no-strict",
+        ]
+        if scene:
+            args.append("--scene")
+        if render:
+            render_path = _resolve_output(render, self._allowed_roots)
+            args += ["--render", str(render_path)]
+        # Source is passed on stdin; the CLI reads `-` from standard input.
+        args.append("-")
+        if output:
+            verification = self._write_output(
+                args, output, overwrite=True, timeout_secs=timeout_secs, input_text=source
+            )
+        else:
+            result = self._run(args, timeout_secs=timeout_secs, input_text=source)
+            if result.returncode != 0:
+                raise FormaError(
+                    "forma eval failed (exit %d): %s"
+                    % (result.returncode, result.stderr.strip() or result.stdout.strip())
+                )
+            verification = None
+        return {"status": "ok", "strict": strict, "verification": verification}
+
+    def validate_model(
+        self, source: str, *, strict: bool = True, timeout_secs: float = 600
+    ) -> Dict[str, Any]:
+        """Evaluate a script purely for verification (no output artifact)."""
+        return self.eval_model(source, strict=strict, timeout_secs=timeout_secs)
+
+    def export_model(
+        self,
+        source: str,
+        output: str,
+        *,
+        unit: str = "m",
+        format: str = "glb",
+        strict: bool = True,
+        scene: bool = False,
+        overwrite: bool = False,
+        timeout_secs: float = 600,
+    ) -> Dict[str, Any]:
+        """Evaluate a script and export a geometry artifact."""
+        if format not in _EXPORT_FORMATS:
+            raise FormaError("format must be one of %s" % ", ".join(sorted(_EXPORT_FORMATS)))
+        suffix = Path(output).suffix.lower().lstrip(".")
+        if suffix and suffix != format:
+            raise FormaError("output extension .%s does not match format %s" % (suffix, format))
+        self._script_arg(source)
+        args: List[str] = [
+            "eval",
+            "--json",
+            "--unit",
+            unit,
+            "--strict" if strict else "--no-strict",
+        ]
+        if scene:
+            args.append("--scene")
+        args.append("-")
+        verification = self._write_output(args, output, overwrite, timeout_secs, input_text=source)
+        return {"status": "ok", "format": format, "verification": verification}
+
+    def render_preview(
+        self,
+        source: str,
+        output: str,
+        *,
+        view: str = "quad",
+        size: int = 512,
+        unit: str = "m",
+        scene: bool = False,
+        overwrite: bool = False,
+        timeout_secs: float = 600,
+    ) -> Dict[str, Any]:
+        """Render a studio preview PNG from a script."""
+        if view not in _VIEWS:
+            raise FormaError("view must be one of %s" % ", ".join(sorted(_VIEWS)))
+        if not 64 <= size <= 4096:
+            raise FormaError("size must be between 64 and 4096")
+        self._script_arg(source)
+        target = _resolve_output(output, self._allowed_roots)
+        staged = stage_path(target)
+        if staged.exists():
+            staged.unlink()
+        args = [
+            "eval",
+            "--json",
+            "--unit",
+            unit,
+            "--strict",
+            "--render",
+            str(staged),
+            "--view",
+            view,
+            "--size",
+            str(size),
+        ]
+        if scene:
+            args.append("--scene")
+        args.append("-")
+        result = self._run(args, timeout_secs=timeout_secs, input_text=source)
+        try:
+            if result.returncode != 0:
+                raise FormaError(
+                    "forma render failed (exit %d): %s"
+                    % (result.returncode, result.stderr.strip() or result.stdout.strip())
+                )
+            import json as _json
+
+            verification = verify_and_commit(staged, target, overwrite)
+            # The CLI may have emitted a JSON observation on stdout.
+            observation = None
+            try:
+                observation = _json.loads(result.stdout)
+            except (ValueError, TypeError):
+                pass
+            return {
+                "status": "ok",
+                "view": view,
+                "size": size,
+                "verification": verification,
+                "observation": observation,
+            }
+        finally:
+            if staged.exists():
+                staged.unlink()
+
+    def inspect_artifact(self, path: str, *, unit: str = "m") -> Dict[str, Any]:
+        """Inspect a GLB/OBJ/STL artifact for invariants and compiled CAD facts.
+
+        The ``inspect`` subcommand is native-only; the zero-install WASM build
+        does not ship it. When the CLI lacks it, return a structured
+        ``unsupported`` result with remediation instead of raising, so callers
+        can branch on ``status`` without parsing prose.
+        """
+        if unit not in _UNITS:
+            raise FormaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+        artifact = _resolve_source(path, self._allowed_roots)
+        result = self._run(["inspect", "--json", "--unit", unit, str(artifact)], timeout_secs=120)
+        if result.returncode != 0:
+            detail = result.stderr.strip() or result.stdout.strip()
+            if "unknown subcommand" in detail.lower() or "unrecognized" in detail.lower():
+                return {
+                    "status": "unsupported",
+                    "reason": "inspect-subcommand-unavailable",
+                    "detail": detail,
+                    "remediation": (
+                        "The 'inspect' subcommand requires the native Forma binary; "
+                        "the WASM build does not ship it. Install the native CLI."
+                    ),
+                }
+            raise FormaError("forma inspect failed (exit %d): %s" % (result.returncode, detail))
+        try:
+            return json.loads(result.stdout)
+        except (ValueError, TypeError):
+            return {"status": "ok", "raw": result.stdout}
