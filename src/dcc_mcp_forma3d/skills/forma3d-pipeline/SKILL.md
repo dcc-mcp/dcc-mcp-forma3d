@@ -12,7 +12,7 @@ metadata:
   dcc-mcp:
     dcc: forma3d
     layer: domain
-    version: "0.1.0"  # x-release-please-version
+    version: "0.2.0"  # x-release-please-version
     tags: [forma, cad, 3d-modeling, headless, pipeline]
     search-hint: >-
       Forma status capabilities inspect GLB STL export render PNG strict manifold
