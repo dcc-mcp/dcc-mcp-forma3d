@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0](https://github.com/dcc-mcp/dcc-mcp-forma3d/compare/v0.1.0...v0.2.0) (2026-12-07)
+## [0.2.0](https://github.com/dcc-mcp/dcc-mcp-forma3d/compare/0b89b1d...main) (2026-12-07)
 
 
 ### Features
