@@ -109,9 +109,19 @@ def _build_parser() -> _SafeArgumentParser:
 
 def main(argv: Optional[list] = None) -> int:
     """CLI entry point."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    # The doctor lifecycle is a subcommand with its own flags (--json,
+    # --receipt, --executable, ...). Route it to the doctor parser before the
+    # server-only parser sees those flags, otherwise argparse rejects them and
+    # the documented `dcc-mcp-sculta doctor --json` exits with status 2.
+    if args and (args[0] == "doctor" or (args[0] == "--json")):
+        from .doctor import doctor_main
+
+        return doctor_main(args if args[0] == "doctor" else args[1:])
+
     parser = _build_parser()
     try:
-        namespace = parser.parse_args(argv)
+        namespace = parser.parse_args(args)
     except _ParserCompleted:
         return 0
     except _ArgumentFailure:

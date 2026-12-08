@@ -360,3 +360,102 @@ class ScultaBridge:
             return json.loads(result.stdout)
         except (ValueError, TypeError):
             return {"status": "ok", "raw": result.stdout}
+
+    def lint_model(
+        self,
+        source: str,
+        *,
+        unit: str = "m",
+        timeout_secs: float = 600,
+    ) -> Dict[str, Any]:
+        """Run deterministic craftsmanship lint over a Sculta-Pipe script."""
+        if unit not in _UNITS:
+            raise ScultaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+        self._script_arg(source)
+        args = ["lint", "--json", "--unit", unit, "-"]
+        result = self._run(args, timeout_secs=timeout_secs, input_text=source)
+        if result.returncode != 0:
+            raise ScultaError(
+                "sculta lint failed (exit %d): %s"
+                % (result.returncode, result.stderr.strip() or result.stdout.strip())
+            )
+        try:
+            return json.loads(result.stdout)
+        except (ValueError, TypeError):
+            return {"status": "ok", "raw": result.stdout}
+
+    def draw_blueprint(
+        self,
+        source: str,
+        output: str,
+        *,
+        unit: str = "m",
+        strict: bool = True,
+        scene: bool = False,
+        overwrite: bool = False,
+        timeout_secs: float = 600,
+    ) -> Dict[str, Any]:
+        """Draw a dimensioned SVG blueprint with atomic staging and read-back."""
+        if unit not in _UNITS:
+            raise ScultaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+        if Path(output).suffix.lower().lstrip(".") not in ("", "svg"):
+            raise ScultaError("blueprint output must use the .svg extension")
+        self._script_arg(source)
+        args: List[str] = [
+            "draw",
+            "--json",
+            "--unit",
+            unit,
+            "--strict" if strict else "--no-strict",
+        ]
+        if scene:
+            args.append("--scene")
+        args.append("-")
+        # The official draw command takes the blueprint path via --draw (not
+        # --out), so stage and verify it explicitly with that flag.
+        target = _resolve_output(output, self._allowed_roots)
+        staged = stage_path(target)
+        if staged.exists():
+            staged.unlink()
+        full_args = list(args) + ["--draw", str(staged)]
+        result = self._run(full_args, timeout_secs=timeout_secs, input_text=source)
+        try:
+            if result.returncode != 0:
+                raise ScultaError(
+                    "sculta draw failed (exit %d): %s"
+                    % (result.returncode, result.stderr.strip() or result.stdout.strip())
+                )
+            verification = verify_and_commit(staged, target, overwrite)
+        finally:
+            if staged.exists():
+                staged.unlink()
+        return {"status": "ok", "verification": verification}
+
+    def spec_text(
+        self,
+        *,
+        topic: Optional[str] = None,
+        gbnf: bool = False,
+        timeout_secs: float = 30,
+    ) -> Dict[str, Any]:
+        """Read the official language spec or GBNF grammar from the CLI."""
+        _TOPICS = {"deform", "curves", "uv", "remesh", "scene"}
+        if topic is not None and topic not in _TOPICS:
+            raise ScultaError("topic must be one of %s" % ", ".join(sorted(_TOPICS)))
+        args = ["spec"]
+        if topic:
+            args += ["--topic", topic]
+        if gbnf:
+            args.append("--gbnf")
+        result = self._run(args, timeout_secs=timeout_secs)
+        if result.returncode != 0:
+            raise ScultaError(
+                "sculta spec failed (exit %d): %s"
+                % (result.returncode, result.stderr.strip() or result.stdout.strip())
+            )
+        return {
+            "status": "ok",
+            "topic": topic,
+            "gbnf": gbnf,
+            "spec": result.stdout.strip(),
+        }

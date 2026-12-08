@@ -36,6 +36,12 @@ Re-run the generator after changing the catalog.
 - Render deterministic studio preview PNGs (seven views, bounded size) with the
   same read-back guarantee.
 - Inspect GLB/OBJ/STL artifacts for invariants and compiled CAD facts.
+- Run deterministic craftsmanship lint and the pairwise contact graph via
+  `lint_model` (the official `lint` command).
+- Draw dimensioned SVG engineering blueprints via `draw_blueprint` (the official
+  `draw` command).
+- Read the official language spec or GBNF grammar via `get_spec` (the official
+  `spec` command).
 - Create bounded self-contained `.sculta` source files inside configured roots
   with exact-byte verification.
 
@@ -55,6 +61,11 @@ checked-in snapshot of the authoritative capability list:
 - **Units**: `m`, `cm`, `mm`, `um`, `in`, `ft`
 - **Strict watertight-manifold evaluation** and native artifact inspection
 - **Multi-part assembly export/render** via the `scene` flag
+
+Each official command has a named adapter tool: `validate_model` (`eval`),
+`lint_model` (`lint`), `render_preview` (`render`), `draw_blueprint` (`draw`),
+`inspect_source` (`inspect`), and `get_spec` (`spec`). CI exercises these
+through real tool calls against a deterministic fake CLI.
 
 These capability tests are hermetic: they run without a real Sculta host, so CI
 detects capability drift without depending on an installed CLI. The marked

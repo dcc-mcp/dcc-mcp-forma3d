@@ -96,6 +96,22 @@ def test_tool_schemas_inherit_capabilities():
     """Declared tool enums must match the official formats, views and units."""
     by_name = {tool["name"]: tool for tool in _tools()}
 
+    # Every officially published command needs a callable adapter entry point.
+    entry_points = {
+        "eval": "validate_model",
+        "lint": "lint_model",
+        "render": "render_preview",
+        "draw": "draw_blueprint",
+        "inspect": "inspect_source",
+        "spec": "get_spec",
+    }
+    for command, tool_name in entry_points.items():
+        assert command in OFFICIAL_COMMANDS
+        assert tool_name in by_name, "no adapter tool for official command %s" % command
+        assert tool_name in (ROOT / "README.md").read_text(encoding="utf-8"), (
+            "README does not document tool %s" % tool_name
+        )
+
     export = by_name["export_model"]["input_schema"]["properties"]["format"]["enum"]
     assert OFFICIAL_EXPORT_FORMATS <= set(export)
 
@@ -110,6 +126,55 @@ def test_tool_schemas_inherit_capabilities():
     assert OFFICIAL_UNITS <= set(export_props["unit"]["enum"])
     assert "scene" in export_props  # multi-part assembly export
     assert "scene" in render  # multi-part assembly preview
+
+
+def _call_tool(tool_name, arguments, env=None):
+    """Execute a declared skill tool as CI would, returning its JSON payload."""
+    by_name = {tool["name"]: tool for tool in _tools()}
+    script = SKILL_DIR / by_name[tool_name]["source_file"]
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        input=json.dumps(arguments),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    assert result.returncode == 0, (tool_name, result.stderr[:400])
+    return json.loads(result.stdout)
+
+
+def test_official_commands_exercised_through_tools(fake_sculta, tmp_path):
+    """CI proves lint/draw/spec work through real tool calls, not just declarations."""
+    import os
+
+    env = dict(os.environ)
+    env["DCC_MCP_SCULTA_ALLOWED_ROOTS"] = str(tmp_path)
+    source = "flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))"
+
+    lint = _call_tool("lint_model", {"source": source}, env=env)
+    assert lint["status"] == "ok"
+    assert lint["lint"]["clean"] is True  # actual lint output, not a declaration
+
+    blueprint = tmp_path / "blueprint.svg"
+    drawn = _call_tool(
+        "draw_blueprint",
+        {"source": source, "output_path": str(blueprint)},
+        env=env,
+    )
+    assert drawn["status"] == "ok"
+    assert drawn["verification"]["verified"] is True
+    assert blueprint.read_bytes().startswith(b"<svg")
+
+    spec = _call_tool("get_spec", {}, env=env)
+    assert spec["status"] == "ok"
+    assert "spec" in spec["spec"]
+
+    spec_topic = _call_tool("get_spec", {"topic": "scene"}, env=env)
+    assert "scene" in spec_topic["spec"]
+
+    grammar = _call_tool("get_spec", {"gbnf": True}, env=env)
+    assert "GBNF" in grammar["spec"]
 
 
 def test_declared_tools_are_executable():
@@ -147,6 +212,10 @@ def test_no_stale_brand_in_documentation():
     offenders = []
     for path in sorted(ROOT.rglob("*.md")):
         if ".git" in path.parts:
+            continue
+        if path.name == "install.md":
+            # install.md documents the migration path and must name the former
+            # package/receipt so users can find and remove them.
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         match = pattern.search(text)

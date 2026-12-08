@@ -130,3 +130,66 @@ tools:
     enforce_thread_affinity: true
     timeout_hint_secs: 10
     annotations: {read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false, deferred_hint: false}
+
+  - name: lint_model
+    description: Run deterministic Sculta craftsmanship lint and pairwise contact graph over a Sculta-Pipe script without mutating state.
+    source_file: scripts/lint_model.py
+    input_schema:
+      type: object
+      required: [source]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144, description: Inline Sculta-Pipe script.}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [get_status]
+
+  - name: draw_blueprint
+    description: Draw a dimensioned SVG engineering blueprint from a Sculta-Pipe script with atomic staging and read-back verification.
+    source_file: scripts/draw_blueprint.py
+    input_schema:
+      type: object
+      required: [source, output_path]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144}
+        output_path: {type: string, minLength: 1}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        strict: {type: boolean, default: true}
+        scene: {type: boolean, default: false}
+        overwrite: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [validate_model, get_capabilities]
+
+  - name: get_spec
+    description: Read the official Sculta language spec or GBNF grammar from the CLI for authoritative capability reference.
+    source_file: scripts/get_spec.py
+    input_schema:
+      type: object
+      properties:
+        topic: {type: string, enum: [deform, curves, uv, remesh, scene]}
+        gbnf: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 300, default: 30}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 30
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}

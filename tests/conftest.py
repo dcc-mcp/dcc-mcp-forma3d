@@ -26,35 +26,56 @@ def main():
         print("sculta " + VERSION)
         return 0
     if cmd == "--help" or cmd == "help":
-        print("USAGE: sculta eval render draw inspect spec version")
-        for flag in ("--strict", "--json", "--scene", "--render", "--out", "--unit", "--view"):
+        print("USAGE: sculta eval lint render draw inspect spec version")
+        for flag in (
+            "--strict", "--json", "--scene", "--render", "--draw",
+            "--out", "--unit", "--view", "--topic", "--gbnf",
+        ):
             print(flag)
         return 0
-    if cmd == "eval":
+    if cmd in ("eval", "lint", "render", "draw"):
         source = sys.stdin.read()
         if "FAIL" in source:
             sys.stderr.write("strict manifold check failed\n")
             return 3
         out = None
         render = None
+        draw = None
         for i, a in enumerate(args):
             if a == "--out" and i + 1 < len(args):
                 out = args[i + 1]
             if a == "--render" and i + 1 < len(args):
                 render = args[i + 1]
+            if a == "--draw" and i + 1 < len(args):
+                draw = args[i + 1]
         if out:
             with open(out, "wb") as f:
                 f.write(b"glTF" + b"\x00" * 64 + json.dumps({"bytes": len(source)}).encode())
         if render:
             with open(render, "wb") as f:
                 f.write(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
-        print(json.dumps({"status": "ok", "source_bytes": len(source)}))
+        if draw:
+            with open(draw, "wb") as f:
+                f.write(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+        if cmd == "lint":
+            print(json.dumps({
+                "status": "ok",
+                "lint": {"clean": True, "contact_graph": [], "source_bytes": len(source)},
+            }))
+        else:
+            print(json.dumps({"status": "ok", "source_bytes": len(source)}))
         return 0
     if cmd == "inspect":
         print(json.dumps({"status": "ok", "watertight": True, "genus": 0}))
         return 0
     if cmd == "spec":
-        print("pipe spec")
+        if "--gbnf" in args:
+            print("GBNF fake grammar")
+        elif "--topic" in args:
+            topic = args[args.index("--topic") + 1]
+            print("pipe spec topic " + topic)
+        else:
+            print("pipe spec")
         return 0
     return 2
 

@@ -68,7 +68,12 @@ def _host_error_code(status: str) -> str:
 
 DCC_TYPE = "sculta"
 RECEIPT_VERSION = 1
-LIFECYCLE_COMMANDS = frozenset({"doctor", "install", "status", "verify", "uninstall", "upgrade"})
+# Former Forma adapter receipt: same schema shape, different dcc_type/host key.
+LEGACY_DCC_TYPE = "forma3d"
+_LEGACY_DEFAULT_RECEIPT = Path.home() / ".dcc-mcp" / "receipts" / "forma3d.json"
+LIFECYCLE_COMMANDS = frozenset(
+    {"doctor", "install", "status", "verify", "uninstall", "upgrade", "migrate"}
+)
 
 EXIT_OK = INSTALL_EXIT_OK
 EXIT_PREFLIGHT = INSTALL_EXIT_PREFLIGHT
@@ -483,6 +488,96 @@ def _read_receipt(path: Path) -> Optional[Dict[str, Any]]:
     return value
 
 
+def _read_legacy_receipt(path: Path) -> Optional[Dict[str, Any]]:
+    """Read a receipt written by the former Forma adapter, with full validation.
+
+    The former adapter used ``dcc_type=forma3d`` and a ``forma`` identity
+    record. Ownership, schema and identity validation are identical to the
+    current reader: a foreign or malformed receipt is never accepted.
+    """
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_unavailable") from exc
+    if _is_reparse_or_symlink(path, metadata):
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_reparse_rejected")
+    identity_before = _capture_file_identity(path)
+    if identity_before["size"] > 256 * 1024:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_too_large")
+    try:
+        serialized = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_invalid") from exc
+    if not _same_identity(identity_before, _capture_file_identity(path)):
+        raise LifecycleFailure(EXIT_VERIFY, "receipt", "receipt_identity_changed")
+    try:
+        value = json.loads(serialized)
+    except ValueError as exc:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_invalid") from exc
+    if not isinstance(value, dict) or set(value) != {
+        "receipt_version",
+        "dcc_type",
+        "adapter_version",
+        "core",
+        "python",
+        "forma",
+    }:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_invalid")
+    if value.get("receipt_version") != RECEIPT_VERSION or value.get("dcc_type") != LEGACY_DCC_TYPE:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_owner_mismatch")
+    if (
+        not isinstance(value.get("adapter_version"), str)
+        or _SEMVER.fullmatch(value["adapter_version"]) is None
+    ):
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_adapter_version_invalid")
+    core = value.get("core")
+    if not isinstance(core, dict) or set(core) != {"version", "module"}:
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_core_invalid")
+    if not isinstance(core.get("version"), str) or _version_tuple(core["version"]) < _version_tuple(
+        MINIMUM_CORE_VERSION
+    ):
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_core_invalid")
+    core["module"] = _validate_identity_record(core.get("module"), "core")
+    value["python"] = _validate_identity_record(value.get("python"), "python")
+    forma = _validate_identity_record(
+        value.get("forma"), "forma", ("product", "version", "capabilities")
+    )
+    if (
+        forma.get("product") != "Forma"
+        or not isinstance(forma.get("version"), str)
+        or _version_tuple(forma["version"]) < MINIMUM_HOST_TUPLE
+    ):
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_sculta_invalid")
+    capabilities = forma.get("capabilities")
+    if (
+        not isinstance(capabilities, dict)
+        or set(capabilities) != set(_CAPABILITY_FLAGS)
+        or any(not isinstance(flag, bool) for flag in capabilities.values())
+    ):
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_sculta_invalid")
+    value.pop("forma")
+    value["dcc_type"] = DCC_TYPE
+    # The host binary is unchanged; only its published product name changed.
+    # Re-label the validated identity so the current receipt reader accepts it.
+    forma["product"] = "Sculta"
+    value["sculta"] = forma
+    return value
+
+
+def _legacy_receipt_path(current: Path, value: Optional[Path]) -> Path:
+    """Derive the former Forma receipt path from the current receipt path."""
+    if value is not None:
+        # Explicit --receipt: look next to it with the legacy name.
+        return value.parent / "forma3d.json"
+    env = os.environ.get("DCC_MCP_SCULTA_RECEIPT")
+    if env:
+        base = Path(env).expanduser().absolute()
+        return base.parent / "forma3d.json"
+    return _LEGACY_DEFAULT_RECEIPT
+
+
 def _receipt_payload(core: Mapping[str, Any], runtime: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "receipt_version": RECEIPT_VERSION,
@@ -736,6 +831,35 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
     result = _base_result(request, str(core_before["version"]))
     receipt = _read_receipt(receipt_path)
     _remaining(deadline)
+
+    if request.operation == "migrate":
+        if receipt is not None:
+            result.update({"status": "ok", "exit_code": EXIT_OK})
+            result["steps"] = [
+                _step("migrate", "skipped", "The current Sculta receipt already exists.")
+            ]
+            result["migration"] = {"migrated": False, "reason": "receipt_present"}
+            return result
+        legacy_path = _legacy_receipt_path(receipt_path, request.receipt_path)
+        legacy = _read_legacy_receipt(legacy_path)
+        if legacy is None:
+            raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_missing")
+        _remaining(deadline)
+        with _mutation_lock(receipt_path):
+            if _read_receipt(receipt_path) is not None:
+                raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_raced")
+            _write_receipt_atomic(receipt_path, legacy, deadline)
+        result.update({"status": "ok", "exit_code": EXIT_OK})
+        result["steps"] = [
+            _step("migrate", "ok", "Validated and migrated the former Forma receipt.")
+        ]
+        result["migration"] = {
+            "migrated": True,
+            "source": str(legacy_path),
+            "destination": str(receipt_path),
+            "owner_validated": True,
+        }
+        return result
 
     if request.operation == "status":
         result["status"] = "ok" if receipt is not None else "partial"
