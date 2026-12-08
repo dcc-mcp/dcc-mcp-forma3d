@@ -42,6 +42,24 @@ Re-run the generator after changing the catalog.
 The adapter does not accept arbitrary CLI flags or raw file includes. All
 scripts are inline, bounded, and passed to the CLI on standard input.
 
+### Inherited official Sculta surface
+
+The adapter inherits the headless CLI surface published by upstream Sculta
+(`wrong-nebula/sculta`, 0.4.x). The `get_capabilities` tool reports this surface
+at runtime, and `tests/test_capabilities.py` verifies it in CI against a
+checked-in snapshot of the authoritative capability list:
+
+- **Commands**: `eval`, `lint`, `render`, `draw`, `inspect`, `spec`, `version`
+- **Export formats**: `glb`, `obj`, `stl`, `3mf`, `step`, `blend`
+- **Render views**: `quad`, `front`, `back`, `right`, `left`, `top`, `iso`
+- **Units**: `m`, `cm`, `mm`, `um`, `in`, `ft`
+- **Strict watertight-manifold evaluation** and native artifact inspection
+- **Multi-part assembly export/render** via the `scene` flag
+
+These capability tests are hermetic: they run without a real Sculta host, so CI
+detects capability drift without depending on an installed CLI. The marked
+`sculta` real-host job remains the end-to-end smoke.
+
 ## Requirements
 
 - Python 3.7+ (supported through 3.13; the 3.7 floor is retained until
