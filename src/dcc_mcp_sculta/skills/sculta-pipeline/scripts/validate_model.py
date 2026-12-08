@@ -1,9 +1,9 @@
-"""Evaluate a Forma-Pipe script for strict manifold verification."""
+"""Evaluate a Sculta-Pipe script for strict manifold verification."""
 
 import json
 import sys
 
-from _common import FormaBridge, emit, fail
+from _common import ScultaBridge, emit, fail
 
 
 def main():
@@ -12,7 +12,7 @@ def main():
         source = args["source"]
         strict = args.get("strict", True)
         timeout = args.get("timeout_secs", 600)
-        status = FormaBridge().validate_model(source, strict=strict, timeout_secs=timeout)
+        status = ScultaBridge().validate_model(source, strict=strict, timeout_secs=timeout)
         emit(status)
         return 0
     except Exception as exc:

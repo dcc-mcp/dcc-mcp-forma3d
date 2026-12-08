@@ -1,9 +1,9 @@
-"""Doctor lifecycle tests against the fake Forma CLI."""
+"""Doctor lifecycle tests against the fake Sculta CLI."""
 
-from dcc_mcp_forma3d import doctor
+from dcc_mcp_sculta import doctor
 
 
-def test_doctor_ok(fake_forma, tmp_path):
+def test_doctor_ok(fake_sculta, tmp_path):
     request = doctor.DoctorRequest("doctor", receipt_path=tmp_path / "receipt.json")
     result = doctor.run_doctor(request)
     assert result["status"] == "ok", result
@@ -19,14 +19,14 @@ def test_status_without_receipt(tmp_path):
     assert result["verify"]["failure_reason"] == "receipt_missing"
 
 
-def test_verify_without_receipt(fake_forma, tmp_path):
+def test_verify_without_receipt(fake_sculta, tmp_path):
     request = doctor.DoctorRequest("verify", receipt_path=tmp_path / "missing.json")
     result = doctor.run_doctor(request)
     assert result["status"] == "failed"
     assert result["verify"]["failure_reason"] == "receipt_missing"
 
 
-def test_install_plan(fake_forma, tmp_path):
+def test_install_plan(fake_sculta, tmp_path):
     request = doctor.DoctorRequest("install", receipt_path=tmp_path / "receipt.json")
     result = doctor.run_doctor(request)
     assert result["status"] == "planned"

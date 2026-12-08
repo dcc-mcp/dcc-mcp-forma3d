@@ -1,20 +1,20 @@
-"""Render a deterministic studio preview PNG from a Forma-Pipe script."""
+"""Evaluate a Sculta-Pipe script and export a verified geometry artifact."""
 
 import json
 import sys
 
-from _common import FormaBridge, emit, fail
+from _common import ScultaBridge, emit, fail
 
 
 def main():
     try:
         args = json.load(sys.stdin)
-        result = FormaBridge().render_preview(
+        result = ScultaBridge().export_model(
             args["source"],
             args["output_path"],
-            view=args.get("view", "quad"),
-            size=args.get("size", 512),
             unit=args.get("unit", "m"),
+            format=args.get("format", "glb"),
+            strict=args.get("strict", True),
             scene=args.get("scene", False),
             overwrite=args.get("overwrite", False),
             timeout_secs=args.get("timeout_secs", 600),

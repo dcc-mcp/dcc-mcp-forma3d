@@ -1,4 +1,4 @@
-"""Bounded Forma CLI process execution with full-tree ownership."""
+"""Bounded Sculta CLI process execution with full-tree ownership."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def resolve_executable(
     configured: Optional[str] = None,
     extra_names: Optional[Sequence[str]] = None,
 ) -> Optional[str]:
-    """Resolve the Forma CLI executable from config or PATH.
+    """Resolve the Sculta CLI executable from config or PATH.
 
     The adapter never bundles the GPL-3.0 binary; it always locates an external
     installation. When ``configured`` is set, it must be an existing executable.
@@ -41,7 +41,7 @@ def resolve_executable(
     candidates = []
     if configured:
         candidates.append(configured)
-    for name in extra_names or ("forma", "forma.exe"):
+    for name in extra_names or ("sculta", "sculta.exe"):
         candidates.append(name)
     for candidate in candidates:
         found = shutil.which(candidate)

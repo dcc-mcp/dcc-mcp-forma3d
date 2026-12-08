@@ -1,4 +1,4 @@
-"""Fail if the real Forma end-to-end test did not actually execute."""
+"""Fail if the real Sculta end-to-end test did not actually execute."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 def main(argv: list) -> int:
     if len(argv) != 2:
-        print("usage: verify-forma-run.py <junit.xml>")
+        print("usage: verify-sculta-run.py <junit.xml>")
         return 2
     path = argv[1]
     try:
@@ -29,7 +29,7 @@ def main(argv: list) -> int:
             skipped += int(node.attrib.get("skipped", "0"))
     print("tests=%d failures=%d errors=%d skipped=%d" % (tests, failures, errors, skipped))
     if tests == 0 or skipped >= tests:
-        print("real Forma end-to-end test did not execute")
+        print("real Sculta end-to-end test did not execute")
         return 1
     return 0 if failures == 0 and errors == 0 else 1
 

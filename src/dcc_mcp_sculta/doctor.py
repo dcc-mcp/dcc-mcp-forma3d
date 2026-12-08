@@ -1,4 +1,4 @@
-"""Agent-first Forma Install SOP lifecycle using the official Core contract."""
+"""Agent-first Sculta Install SOP lifecycle using the official Core contract."""
 
 from __future__ import annotations
 
@@ -51,10 +51,10 @@ MINIMUM_CORE_VERSION = "0.22.2"
 MINIMUM_HOST_VERSION = minimum_host_version(load_matrix()) or "0.4.0"
 MINIMUM_HOST_TUPLE = (0, 4, 0)
 
-ERROR_HOST_TOO_OLD = "forma_host_version_unsupported"
-ERROR_HOST_TOO_NEW = "forma_host_version_unverified"
-ERROR_HOST_UNLISTED = "forma_host_version_unlisted"
-ERROR_HOST_UNKNOWN = "forma_host_version_unparsable"
+ERROR_HOST_TOO_OLD = "sculta_host_version_unsupported"
+ERROR_HOST_TOO_NEW = "sculta_host_version_unverified"
+ERROR_HOST_UNLISTED = "sculta_host_version_unlisted"
+ERROR_HOST_UNKNOWN = "sculta_host_version_unparsable"
 _HOST_ERROR_CODES = {
     TOO_NEW: ERROR_HOST_TOO_NEW,
     UNLISTED: ERROR_HOST_UNLISTED,
@@ -66,7 +66,7 @@ def _host_error_code(status: str) -> str:
     return _HOST_ERROR_CODES.get(status, ERROR_HOST_TOO_OLD)
 
 
-DCC_TYPE = "forma3d"
+DCC_TYPE = "sculta"
 RECEIPT_VERSION = 1
 LIFECYCLE_COMMANDS = frozenset({"doctor", "install", "status", "verify", "uninstall", "upgrade"})
 
@@ -77,12 +77,12 @@ EXIT_INSTALL = INSTALL_EXIT_INSTALL
 EXIT_VERIFY = INSTALL_EXIT_VERIFY
 EXIT_REQUIRES_RESTART = INSTALL_EXIT_REQUIRES_RESTART
 
-# `forma 0.4.6`
-_VERSION = re.compile(r"^forma\s+(\d+\.\d+\.\d+)\s*$", re.IGNORECASE)
+# `sculta 0.4.6`
+_VERSION = re.compile(r"^sculta\s+(\d+\.\d+\.\d+)\s*$", re.IGNORECASE)
 _SEMVER = re.compile(r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REPARSE_POINT = 0x400
-_DEFAULT_RECEIPT = Path.home() / ".dcc-mcp" / "receipts" / "forma3d.json"
+_DEFAULT_RECEIPT = Path.home() / ".dcc-mcp" / "receipts" / "sculta.json"
 _CAPABILITY_FLAGS = ("--strict", "--json", "--scene", "--render", "--out", "--unit", "--view")
 
 
@@ -128,18 +128,18 @@ def _version_tuple(value: object) -> tuple:
     return (int(match.group(1)), int(match.group(2)), int(match.group(3) or 0))
 
 
-def _install_forma_step() -> Dict[str, Any]:
+def _install_sculta_step() -> Dict[str, Any]:
     ranges = ", ".join(supported_range_labels(load_matrix())) or "a supported version"
     return {
-        "id": "install-forma",
-        "description": "Install or pin a Forma CLI in the supported range: %s" % ranges,
+        "id": "install-sculta",
+        "description": "Install or pin a Sculta CLI in the supported range: %s" % ranges,
         "command": [
             sys.executable,
             "-m",
             "webbrowser",
-            "https://github.com/wrong-nebula/forma",
+            "https://github.com/wrong-nebula/sculta",
         ],
-        "why": "The standalone adapter requires an external Forma CLI executable",
+        "why": "The standalone adapter requires an external Sculta CLI executable",
     }
 
 
@@ -151,7 +151,7 @@ def _remaining(deadline: float) -> float:
 
 
 def _receipt_path(value: Optional[Path]) -> Path:
-    configured = value or Path(os.environ.get("DCC_MCP_FORMA3D_RECEIPT", str(_DEFAULT_RECEIPT)))
+    configured = value or Path(os.environ.get("DCC_MCP_SCULTA_RECEIPT", str(_DEFAULT_RECEIPT)))
     return configured.expanduser().absolute()
 
 
@@ -241,17 +241,17 @@ def _resolve_executable(explicit: Optional[Path]) -> Path:
     if explicit is not None:
         candidates.append(explicit)
     else:
-        configured = os.environ.get("DCC_MCP_FORMA3D_EXECUTABLE")
+        configured = os.environ.get("DCC_MCP_SCULTA_EXECUTABLE")
         if configured:
             candidates.append(Path(configured))
-        for name in ("forma", "forma.exe"):
+        for name in ("sculta", "sculta.exe"):
             discovered = shutil.which(name)
             if discovered:
                 candidates.append(Path(discovered))
     for candidate in candidates:
         lexical = candidate.expanduser().absolute()
         if lexical.is_dir():
-            lexical = lexical / ("forma.exe" if os.name == "nt" else "forma")
+            lexical = lexical / ("sculta.exe" if os.name == "nt" else "sculta")
         try:
             _capture_file_identity(lexical)
         except LifecycleFailure:
@@ -259,7 +259,7 @@ def _resolve_executable(explicit: Optional[Path]) -> Path:
                 raise
             continue
         return lexical
-    raise LifecycleFailure(EXIT_PREFLIGHT, "executable_discovery", "forma_not_found")
+    raise LifecycleFailure(EXIT_PREFLIGHT, "executable_discovery", "sculta_not_found")
 
 
 def _probe_environment() -> Dict[str, str]:
@@ -335,7 +335,7 @@ def _capture_runtime(executable: Path, deadline: float) -> Dict[str, Any]:
             "host_version_unsupported",
             error_code=_host_error_code(verdict["status"]),
             detail=unsupported_reason(verdict),
-            context={"runtime": {"product": "Forma", "version": version, "host_matrix": verdict}},
+            context={"runtime": {"product": "Sculta", "version": version, "host_matrix": verdict}},
         )
     help_result = _run_probe(
         [before["path"], "--help"],
@@ -348,7 +348,7 @@ def _capture_runtime(executable: Path, deadline: float) -> Dict[str, Any]:
         raise LifecycleFailure(EXIT_VERIFY, "identity", "runtime_identity_changed")
     return {
         **before,
-        "product": "Forma",
+        "product": "Sculta",
         "version": version,
         "capabilities": {flag: flag in help_text for flag in _CAPABILITY_FLAGS},
     }
@@ -444,7 +444,7 @@ def _read_receipt(path: Path) -> Optional[Dict[str, Any]]:
         "adapter_version",
         "core",
         "python",
-        "forma",
+        "sculta",
     }:
         raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_invalid")
     if value.get("receipt_version") != RECEIPT_VERSION or value.get("dcc_type") != DCC_TYPE:
@@ -463,23 +463,23 @@ def _read_receipt(path: Path) -> Optional[Dict[str, Any]]:
         raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_core_invalid")
     core["module"] = _validate_identity_record(core.get("module"), "core")
     value["python"] = _validate_identity_record(value.get("python"), "python")
-    forma = _validate_identity_record(
-        value.get("forma"), "forma", ("product", "version", "capabilities")
+    sculta = _validate_identity_record(
+        value.get("sculta"), "sculta", ("product", "version", "capabilities")
     )
     if (
-        forma.get("product") != "Forma"
-        or not isinstance(forma.get("version"), str)
-        or _version_tuple(forma["version"]) < MINIMUM_HOST_TUPLE
+        sculta.get("product") != "Sculta"
+        or not isinstance(sculta.get("version"), str)
+        or _version_tuple(sculta["version"]) < MINIMUM_HOST_TUPLE
     ):
-        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_forma_invalid")
-    capabilities = forma.get("capabilities")
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_sculta_invalid")
+    capabilities = sculta.get("capabilities")
     if (
         not isinstance(capabilities, dict)
         or set(capabilities) != set(_CAPABILITY_FLAGS)
         or any(not isinstance(flag, bool) for flag in capabilities.values())
     ):
-        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_forma_invalid")
-    value["forma"] = forma
+        raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_sculta_invalid")
+    value["sculta"] = sculta
     return value
 
 
@@ -490,7 +490,7 @@ def _receipt_payload(core: Mapping[str, Any], runtime: Mapping[str, Any]) -> Dic
         "adapter_version": __version__,
         "core": {"version": core["version"], "module": dict(core["module"])},
         "python": dict(core["python"]),
-        "forma": dict(runtime),
+        "sculta": dict(runtime),
     }
 
 
@@ -685,15 +685,15 @@ def _failure_result(request: DoctorRequest, failure: LifecycleFailure) -> Dict[s
         result["steps"].append(_step("host_matrix", "failed", failure.detail or failure.reason))
         result["next_steps"] = [
             _next_step(
-                "pin-supported-forma",
-                "Install or pin a Forma CLI inside the verified compatibility matrix.",
+                "pin-supported-sculta",
+                "Install or pin a Sculta CLI inside the verified compatibility matrix.",
                 failure.detail or failure.reason,
                 [
-                    "dcc-mcp-forma3d",
+                    "dcc-mcp-sculta",
                     "doctor",
                     "--json",
                     "--executable",
-                    "<path-to-a-supported-forma>",
+                    "<path-to-a-supported-sculta>",
                 ],
             )
         ]
@@ -712,10 +712,10 @@ def _verify_receipt_bindings(
         raise LifecycleFailure(EXIT_VERIFY, "identity", "core_identity_changed")
     if not _same_identity(receipt.get("python", {}), core.get("python", {})):
         raise LifecycleFailure(EXIT_VERIFY, "identity", "python_identity_changed")
-    if not _same_identity(receipt.get("forma", {}), runtime):
-        raise LifecycleFailure(EXIT_VERIFY, "identity", "forma_identity_changed")
-    if receipt.get("forma", {}).get("version") != runtime.get("version"):
-        raise LifecycleFailure(EXIT_VERIFY, "identity", "forma_version_changed")
+    if not _same_identity(receipt.get("sculta", {}), runtime):
+        raise LifecycleFailure(EXIT_VERIFY, "identity", "sculta_identity_changed")
+    if receipt.get("sculta", {}).get("version") != runtime.get("version"):
+        raise LifecycleFailure(EXIT_VERIFY, "identity", "sculta_version_changed")
 
 
 def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
@@ -764,9 +764,9 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
             result["next_steps"] = [
                 _next_step(
                     "confirm-uninstall",
-                    "Confirm removal of the Forma adapter receipt.",
-                    "Forma itself is never removed or cached by this adapter.",
-                    ["dcc-mcp-forma3d", "uninstall", "--yes", "--json"],
+                    "Confirm removal of the Sculta adapter receipt.",
+                    "Sculta itself is never removed or cached by this adapter.",
+                    ["dcc-mcp-sculta", "uninstall", "--yes", "--json"],
                 )
             ]
             return result
@@ -826,12 +826,12 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
         result.update({"status": "ok", "exit_code": EXIT_OK})
         result["verify"] = {"directly_usable": True, "failure_stage": None, "failure_reason": None}
         result["steps"] = [
-            _step("preflight", "ok", "Core and the exact Forma runtime are supported."),
-            _step("runtime", "ok", "Forma version and capabilities are verified."),
+            _step("preflight", "ok", "Core and the exact Sculta runtime are supported."),
+            _step("runtime", "ok", "Sculta version and capabilities are verified."),
             _step(
                 "verify-host-matrix",
                 "ok",
-                "Forma %s is inside the verified compatibility matrix (%s)"
+                "Sculta %s is inside the verified compatibility matrix (%s)"
                 % (runtime["version"], ", ".join(host_matrix["supported_ranges"])),
             ),
         ]
@@ -852,7 +852,7 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
     if request.dry_run or not request.yes:
         result.update({"status": "planned", "exit_code": EXIT_OK})
         result["steps"] = [
-            _step("preflight", "ok", "Core and Forma identities were captured."),
+            _step("preflight", "ok", "Core and Sculta identities were captured."),
             _step("stage", "planned", "Stage one owned receipt in the destination directory."),
             _step("commit", "planned", "Atomically replace the owned receipt."),
             _step("verify", "planned", "Recapture every identity before declaring success."),
@@ -861,8 +861,8 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
             _next_step(
                 "confirm-%s" % request.operation,
                 "Confirm the receipt transaction.",
-                "The adapter never downloads, installs, or caches Forma itself.",
-                ["dcc-mcp-forma3d", request.operation, "--yes", "--json"],
+                "The adapter never downloads, installs, or caches Sculta itself.",
+                ["dcc-mcp-sculta", request.operation, "--yes", "--json"],
             )
         ]
         return result
@@ -896,7 +896,7 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
     result.update({"status": "ok", "exit_code": EXIT_OK})
     result["verify"] = {"directly_usable": True, "failure_stage": None, "failure_reason": None}
     result["steps"] = [
-        _step("preflight", "ok", "Core and Forma identities are supported."),
+        _step("preflight", "ok", "Core and Sculta identities are supported."),
         _step("stage", "ok", "Staged an ownership-bound receipt."),
         _step("commit", "ok", "Atomically committed the receipt."),
         _step("verify", "ok", "Fresh identities match the committed receipt."),
@@ -920,10 +920,10 @@ run_lifecycle = run_doctor
 
 
 def doctor_main(argv: Optional[list] = None) -> int:
-    """CLI entry point for `dcc-mcp-forma3d doctor`."""
+    """CLI entry point for `dcc-mcp-sculta doctor`."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="dcc-mcp-forma3d doctor", add_help=True)
+    parser = argparse.ArgumentParser(prog="dcc-mcp-sculta doctor", add_help=True)
     parser.add_argument("operation", nargs="?", default="doctor")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--executable", default=None)

@@ -14,4 +14,4 @@ toolchain-ci:
 check:
     python -m ruff check src tests
     python -m ruff format --check src tests
-    python -m pytest -m "not forma"
+    python -m pytest -m "not sculta"

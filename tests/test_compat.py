@@ -1,11 +1,11 @@
-"""Tests for the Forma host compatibility matrix."""
+"""Tests for the Sculta host compatibility matrix."""
 
-from dcc_mcp_forma3d import compat
+from dcc_mcp_sculta import compat
 
 
 def test_parse_and_format():
     assert compat.parse_version("0.4.6") == (0, 4, 6)
-    assert compat.parse_version("forma 0.4.6") is None
+    assert compat.parse_version("sculta 0.4.6") is None
     assert compat.parse_version("") is None
     assert compat.format_version((0, 4, 6)) == "0.4.6"
 

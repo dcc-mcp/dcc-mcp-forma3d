@@ -1,4 +1,4 @@
-"""Atomic staging and read-back verification for Forma outputs.
+"""Atomic staging and read-back verification for Sculta outputs.
 
 A CLI child process reporting exit code zero proves nothing about an artifact.
 Every mutating tool stages into a sibling temporary file, then reads the file
@@ -35,7 +35,7 @@ class WriteVerificationError(RuntimeError):
 def stage_path(target: Path) -> Path:
     """Return a unique sibling staging path that keeps the target's extension.
 
-    Forma infers the export format from the output file suffix, so the staging
+    Sculta infers the export format from the output file suffix, so the staging
     name must end in the real extension (for example ``part.a1b2c3.staging.glb``).
     """
     token = hashlib.sha1(os.urandom(16)).hexdigest()[:12]

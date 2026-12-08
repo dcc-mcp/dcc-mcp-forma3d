@@ -1,8 +1,8 @@
-"""Bounded Forma CLI bridge used by all skill tools.
+"""Bounded Sculta CLI bridge used by all skill tools.
 
-The adapter supervises an external ``forma`` CLI as a child process and exposes
+The adapter supervises an external ``sculta`` CLI as a child process and exposes
 typed, single-purpose tools over it. It never passes arbitrary CLI flags from
-callers and never bundles the GPL-3.0 Forma binary.
+callers and never bundles the GPL-3.0 Sculta binary.
 """
 
 from __future__ import annotations
@@ -17,30 +17,30 @@ from ._process import CommandResult, resolve_executable, run_bounded_command
 from .compat import SUPPORTED, classify_host, unsupported_reason
 from .write_contract import WriteVerificationError, stage_path, verify_and_commit
 
-_VERSION = re.compile(r"forma\s+(\d+\.\d+\.\d+)", re.I)
+_VERSION = re.compile(r"sculta\s+(\d+\.\d+\.\d+)", re.I)
 _EXPORT_FORMATS = {"glb", "obj", "stl", "3mf", "step", "blend"}
 _VIEWS = {"quad", "front", "back", "right", "left", "top", "iso"}
 _UNITS = {"m", "cm", "mm", "um", "in", "ft"}
 
 
-class FormaError(RuntimeError):
-    """A bounded, user-actionable Forma adapter failure."""
+class ScultaError(RuntimeError):
+    """A bounded, user-actionable Sculta adapter failure."""
 
 
-class FormaTimeoutError(FormaError):
-    """Forma did not complete before the configured deadline."""
+class ScultaTimeoutError(ScultaError):
+    """Sculta did not complete before the configured deadline."""
 
 
-class FormaHostUnsupportedError(FormaError):
+class ScultaHostUnsupportedError(ScultaError):
     """The host version is outside the verified compatibility matrix."""
 
     ERROR_CODES = {
-        "too_new": "forma_host_version_unverified",
-        "unlisted": "forma_host_version_unlisted",
-        "unknown": "forma_host_version_unparsable",
-        "too_old": "forma_host_version_unsupported",
+        "too_new": "sculta_host_version_unverified",
+        "unlisted": "sculta_host_version_unlisted",
+        "unknown": "sculta_host_version_unparsable",
+        "too_old": "sculta_host_version_unsupported",
     }
-    ERROR_CODE_UNSUPPORTED = "forma_host_version_unsupported"
+    ERROR_CODE_UNSUPPORTED = "sculta_host_version_unsupported"
 
     def __init__(self, verdict: Mapping[str, Any]):
         self.verdict = dict(verdict)
@@ -77,9 +77,9 @@ def _resolve_source(value: str, roots: Sequence[Path]) -> Path:
         path = roots[0] / path
     path = path.resolve()
     if roots and not _within(path, roots):
-        raise FormaError("source path is outside DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+        raise ScultaError("source path is outside DCC_MCP_SCULTA_ALLOWED_ROOTS")
     if not path.is_file():
-        raise FormaError("source file does not exist: %s" % path.name)
+        raise ScultaError("source file does not exist: %s" % path.name)
     return path
 
 
@@ -89,19 +89,19 @@ def _resolve_output(value: str, roots: Sequence[Path]) -> Path:
         path = roots[0] / path
     path = path.resolve()
     if roots and not _within(path, roots):
-        raise FormaError("output path is outside DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+        raise ScultaError("output path is outside DCC_MCP_SCULTA_ALLOWED_ROOTS")
     return path
 
 
-class FormaBridge:
-    """Typed wrapper around the external Forma CLI."""
+class ScultaBridge:
+    """Typed wrapper around the external Sculta CLI."""
 
     def __init__(
-        self, executable: Optional[str] = None, env_var: str = "DCC_MCP_FORMA3D_EXECUTABLE"
+        self, executable: Optional[str] = None, env_var: str = "DCC_MCP_SCULTA_EXECUTABLE"
     ):
         self._executable = executable or os.environ.get(env_var, "")
         self._env_var = env_var
-        self._allowed_roots = _roots_from_env("DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+        self._allowed_roots = _roots_from_env("DCC_MCP_SCULTA_ALLOWED_ROOTS")
 
     @property
     def allowed_roots(self) -> List[Path]:
@@ -110,8 +110,8 @@ class FormaBridge:
     def executable(self) -> str:
         found = resolve_executable(self._executable or None)
         if found is None:
-            raise FormaError(
-                "Forma CLI not found; install it and set %s to its path" % self._env_var
+            raise ScultaError(
+                "Sculta CLI not found; install it and set %s to its path" % self._env_var
             )
         return found
 
@@ -124,15 +124,15 @@ class FormaBridge:
         argv = [self.executable()] + [str(a) for a in args]
         result = run_bounded_command(argv, timeout_secs=timeout_secs, input_text=input_text)
         if result.timed_out:
-            raise FormaTimeoutError("Forma command timed out after %ss" % timeout_secs)
+            raise ScultaTimeoutError("Sculta command timed out after %ss" % timeout_secs)
         return result
 
     def get_status(self) -> Dict[str, Any]:
         """Probe the CLI version, classify it, and report runtime limits."""
         result = self._run(["version"], timeout_secs=30)
         if result.returncode != 0:
-            raise FormaError(
-                "forma version failed: %s" % (result.stderr.strip() or "unknown error")
+            raise ScultaError(
+                "sculta version failed: %s" % (result.stderr.strip() or "unknown error")
             )
         match = _VERSION.search(result.stdout)
         version = match.group(1) if match else ""
@@ -149,13 +149,13 @@ class FormaBridge:
     def require_supported_host(self) -> Dict[str, Any]:
         status = self.get_status()
         if not status["supported"]:
-            raise FormaHostUnsupportedError(status["host_verdict"])
+            raise ScultaHostUnsupportedError(status["host_verdict"])
         return status
 
     def _script_arg(self, source: str) -> str:
         """Validate and resolve an inline script source or a source path."""
         if not source or len(source) > 262144:
-            raise FormaError("source must be 1..262144 characters")
+            raise ScultaError("source must be 1..262144 characters")
         return source
 
     def _write_output(
@@ -174,8 +174,8 @@ class FormaBridge:
         result = self._run(full_args, timeout_secs=timeout_secs, input_text=input_text)
         try:
             if result.returncode != 0:
-                raise FormaError(
-                    "forma command failed (exit %d): %s"
+                raise ScultaError(
+                    "sculta command failed (exit %d): %s"
                     % (result.returncode, result.stderr.strip() or result.stdout.strip())
                 )
             return verify_and_commit(staged, target, overwrite)
@@ -196,9 +196,9 @@ class FormaBridge:
         render: Optional[str] = None,
         timeout_secs: float = 600,
     ) -> Dict[str, Any]:
-        """Evaluate a Forma-Pipe script with strict manifold verification."""
+        """Evaluate a Sculta-Pipe script with strict manifold verification."""
         if unit not in _UNITS:
-            raise FormaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+            raise ScultaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
         self._script_arg(source)
         args: List[str] = [
             "eval",
@@ -221,8 +221,8 @@ class FormaBridge:
         else:
             result = self._run(args, timeout_secs=timeout_secs, input_text=source)
             if result.returncode != 0:
-                raise FormaError(
-                    "forma eval failed (exit %d): %s"
+                raise ScultaError(
+                    "sculta eval failed (exit %d): %s"
                     % (result.returncode, result.stderr.strip() or result.stdout.strip())
                 )
             verification = None
@@ -248,10 +248,10 @@ class FormaBridge:
     ) -> Dict[str, Any]:
         """Evaluate a script and export a geometry artifact."""
         if format not in _EXPORT_FORMATS:
-            raise FormaError("format must be one of %s" % ", ".join(sorted(_EXPORT_FORMATS)))
+            raise ScultaError("format must be one of %s" % ", ".join(sorted(_EXPORT_FORMATS)))
         suffix = Path(output).suffix.lower().lstrip(".")
         if suffix and suffix != format:
-            raise FormaError("output extension .%s does not match format %s" % (suffix, format))
+            raise ScultaError("output extension .%s does not match format %s" % (suffix, format))
         self._script_arg(source)
         args: List[str] = [
             "eval",
@@ -280,9 +280,9 @@ class FormaBridge:
     ) -> Dict[str, Any]:
         """Render a studio preview PNG from a script."""
         if view not in _VIEWS:
-            raise FormaError("view must be one of %s" % ", ".join(sorted(_VIEWS)))
+            raise ScultaError("view must be one of %s" % ", ".join(sorted(_VIEWS)))
         if not 64 <= size <= 4096:
-            raise FormaError("size must be between 64 and 4096")
+            raise ScultaError("size must be between 64 and 4096")
         self._script_arg(source)
         target = _resolve_output(output, self._allowed_roots)
         staged = stage_path(target)
@@ -307,8 +307,8 @@ class FormaBridge:
         result = self._run(args, timeout_secs=timeout_secs, input_text=source)
         try:
             if result.returncode != 0:
-                raise FormaError(
-                    "forma render failed (exit %d): %s"
+                raise ScultaError(
+                    "sculta render failed (exit %d): %s"
                     % (result.returncode, result.stderr.strip() or result.stdout.strip())
                 )
             import json as _json
@@ -340,7 +340,7 @@ class FormaBridge:
         can branch on ``status`` without parsing prose.
         """
         if unit not in _UNITS:
-            raise FormaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
+            raise ScultaError("unit must be one of %s" % ", ".join(sorted(_UNITS)))
         artifact = _resolve_source(path, self._allowed_roots)
         result = self._run(["inspect", "--json", "--unit", unit, str(artifact)], timeout_secs=120)
         if result.returncode != 0:
@@ -351,11 +351,11 @@ class FormaBridge:
                     "reason": "inspect-subcommand-unavailable",
                     "detail": detail,
                     "remediation": (
-                        "The 'inspect' subcommand requires the native Forma binary; "
+                        "The 'inspect' subcommand requires the native Sculta binary; "
                         "the WASM build does not ship it. Install the native CLI."
                     ),
                 }
-            raise FormaError("forma inspect failed (exit %d): %s" % (result.returncode, detail))
+            raise ScultaError("sculta inspect failed (exit %d): %s" % (result.returncode, detail))
         try:
             return json.loads(result.stdout)
         except (ValueError, TypeError):

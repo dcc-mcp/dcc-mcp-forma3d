@@ -2,7 +2,7 @@
 
 import pytest
 
-from dcc_mcp_forma3d import write_contract as wc
+from dcc_mcp_sculta import write_contract as wc
 
 
 def test_stage_and_commit_glb(tmp_path):

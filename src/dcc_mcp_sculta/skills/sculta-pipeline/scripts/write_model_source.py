@@ -1,4 +1,4 @@
-"""Create a bounded self-contained .forma source file inside allowed roots."""
+"""Create a bounded self-contained .sculta source file inside allowed roots."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from _common import emit, fail
 
 
 def _roots():
-    value = os.environ.get("DCC_MCP_FORMA3D_ALLOWED_ROOTS", "")
+    value = os.environ.get("DCC_MCP_SCULTA_ALLOWED_ROOTS", "")
     roots = []
     for item in value.split(os.pathsep):
         item = item.strip()
@@ -38,7 +38,7 @@ def main():
                 os.path.commonpath((cand, os.path.normcase(str(r)))) == os.path.normcase(str(r))
                 for r in roots
             ):
-                raise ValueError("path outside DCC_MCP_FORMA3D_ALLOWED_ROOTS")
+                raise ValueError("path outside DCC_MCP_SCULTA_ALLOWED_ROOTS")
         if target.exists():
             raise FileExistsError("target already exists; overwrite is not accepted")
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-"""DCC-MCP Forma adapter server (composition root)."""
+"""DCC-MCP Sculta adapter server (composition root)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from dcc_mcp_core.server_base import DccServerBase
 
 from .__version__ import __version__
 
-_server: Optional["Forma3dMcpServer"] = None
+_server: Optional["ScultaMcpServer"] = None
 
 
 class _ArgumentFailure(RuntimeError):
@@ -37,7 +37,7 @@ class _SafeArgumentParser(argparse.ArgumentParser):
         raise _ArgumentFailure("argument parser exited")
 
 
-class Forma3dMcpServer(DccServerBase):
+class ScultaMcpServer(DccServerBase):
     def __init__(
         self,
         port: Optional[int] = None,
@@ -46,12 +46,12 @@ class Forma3dMcpServer(DccServerBase):
         enable_gateway_failover: bool = True,
     ):
         options = DccServerOptions.from_env(
-            "forma3d",
+            "sculta",
             Path(__file__).parent / "skills",
             port=port,
             gateway_port=gateway_port,
             enable_gateway_failover=enable_gateway_failover,
-            server_name="dcc-mcp-forma3d",
+            server_name="dcc-mcp-sculta",
             server_version=__version__,
             adapter_version=__version__,
             instance_type="standalone",
@@ -69,7 +69,7 @@ def start_server(
 ) -> None:
     global _server
     if _server is None or not _server.is_running:
-        _server = Forma3dMcpServer(
+        _server = ScultaMcpServer(
             port,
             gateway_port=gateway_port,
             enable_gateway_failover=enable_gateway_failover,
@@ -99,7 +99,7 @@ def stop_server() -> None:  # pragma: no cover - lifecycle wrapper
 
 
 def _build_parser() -> _SafeArgumentParser:
-    parser = _SafeArgumentParser(prog="dcc-mcp-forma3d", add_help=True)
+    parser = _SafeArgumentParser(prog="dcc-mcp-sculta", add_help=True)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--gateway-port", type=int, default=None)
     parser.add_argument("--no-gateway-failover", action="store_true")
