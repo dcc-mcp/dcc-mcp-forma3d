@@ -42,25 +42,38 @@ and the report lists the supported ranges and a next step. `status`, `install`,
 ## Upgrading from the former Forma adapter
 
 The distribution and module were renamed from `dcc-mcp-forma3d` to
-`dcc-mcp-sculta`. Install receipts also moved from `forma.json` to `sculta.json`
+`dcc-mcp-sculta`. Install receipts also moved from `forma3d.json` to `sculta.json`
 under `~/.dcc-mcp/receipts/` (or the path in `DCC_MCP_SCULTA_RECEIPT`).
-`status` and `upgrade` read a legacy `forma.json` receipt as a fallback when no
-`sculta.json` exists, so an existing installation can be inspected and
-upgraded in place. The fallback still validates the receipt identity, schema
-version and owner (`dcc_type`); a foreign or malformed receipt is refused.
 
-To move the receipt permanently, upgrade once so the current receipt is
-rewritten under the new name:
+To keep the existing installation in place, migrate the receipt **before**
+running any other lifecycle command. `migrate` is the only operation that reads
+the legacy receipt; `status` and `upgrade` only look at the current one and
+report `receipt_missing` until migration has produced it. Migration validates
+the receipt schema, identity and owner (`dcc_type`) and refuses a foreign or
+malformed receipt:
 
 ```sh
-dcc-mcp-sculta upgrade --yes
+dcc-mcp-sculta migrate --yes
 dcc-mcp-sculta status --json
+dcc-mcp-sculta upgrade --yes
+```
+
+The legacy receipt is found next to the current one with the name `forma3d.json`.
+If the former adapter used `DCC_MCP_FORMA3D_RECEIPT` to point at a custom
+location, copy that file to `forma3d.json` beside the new receipt first (or pass
+the new location with `--receipt`, with the legacy file beside it):
+
+```sh
+# Only needed when the former receipt used a custom path or name:
+cp /path/to/custom/legacy-receipt.json ~/.dcc-mcp/receipts/forma3d.json
+dcc-mcp-sculta migrate --yes
 ```
 
 If you prefer a clean separation instead of an in-place upgrade, uninstall the
-former adapter first, then install this one:
+former lifecycle first so its receipt is removed, then install this one:
 
 ```sh
+python -m dcc_mcp_forma3d.doctor uninstall --yes   # removes the former receipt
 python -m pip uninstall -y dcc-mcp-forma3d
 python -m pip install dcc-mcp-sculta
 dcc-mcp-sculta install --yes

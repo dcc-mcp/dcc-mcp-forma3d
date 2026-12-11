@@ -57,3 +57,26 @@ def test_bad_view(fake_sculta):
 def test_outside_roots(fake_sculta, tmp_path):
     with pytest.raises(ScultaError):
         ScultaBridge().export_model(SCRIPT, str(tmp_path / "outside" / "x.glb"))
+
+
+@pytest.mark.parametrize("method", ["export_model", "render_preview", "draw_blueprint"])
+def test_timeout_removes_staged_artifact(fake_sculta, tmp_path, monkeypatch, method):
+    """A timeout after staged bytes exist must not leave a staged file behind."""
+    from pathlib import Path
+
+    from dcc_mcp_sculta import bridge
+
+    def fake_run(self, args, timeout_secs, input_text=None):
+        # Simulate the CLI having written staged bytes before the timeout.
+        for index, arg in enumerate(args):
+            if arg in ("--out", "--render", "--draw") and index + 1 < len(args):
+                Path(args[index + 1]).write_bytes(b"partial")
+        raise bridge.ScultaTimeoutError("timed out")
+
+    monkeypatch.setattr(ScultaBridge, "_run", fake_run)
+    suffix = ".svg" if method == "draw_blueprint" else ".glb"
+    output = str(tmp_path / ("out" + suffix))
+    with pytest.raises(bridge.ScultaTimeoutError):
+        getattr(ScultaBridge(), method)(SCRIPT, output)
+    staged = [p for p in tmp_path.iterdir() if ".staging" in p.name]
+    assert staged == [], "staged file left behind after timeout: %r" % staged

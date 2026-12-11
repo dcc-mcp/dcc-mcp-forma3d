@@ -171,8 +171,10 @@ class ScultaBridge:
         if staged.exists():
             staged.unlink()
         full_args = list(args) + ["--out", str(staged)]
-        result = self._run(full_args, timeout_secs=timeout_secs, input_text=input_text)
         try:
+            # _run can raise ScultaTimeoutError after the CLI has written
+            # staged bytes; keep it inside the guard so cleanup still runs.
+            result = self._run(full_args, timeout_secs=timeout_secs, input_text=input_text)
             if result.returncode != 0:
                 raise ScultaError(
                     "sculta command failed (exit %d): %s"
@@ -304,8 +306,10 @@ class ScultaBridge:
         if scene:
             args.append("--scene")
         args.append("-")
-        result = self._run(args, timeout_secs=timeout_secs, input_text=source)
         try:
+            # _run may raise a timeout after staged bytes exist; include it in
+            # the guarded block so the staged file is always removed.
+            result = self._run(args, timeout_secs=timeout_secs, input_text=source)
             if result.returncode != 0:
                 raise ScultaError(
                     "sculta render failed (exit %d): %s"
@@ -418,8 +422,10 @@ class ScultaBridge:
         if staged.exists():
             staged.unlink()
         full_args = list(args) + ["--draw", str(staged)]
-        result = self._run(full_args, timeout_secs=timeout_secs, input_text=source)
         try:
+            # Keep _run inside the guarded block: a timeout raises before the
+            # command completes, and the staged file must still be removed.
+            result = self._run(full_args, timeout_secs=timeout_secs, input_text=source)
             if result.returncode != 0:
                 raise ScultaError(
                     "sculta draw failed (exit %d): %s"

@@ -70,7 +70,6 @@ DCC_TYPE = "sculta"
 RECEIPT_VERSION = 1
 # Former Forma adapter receipt: same schema shape, different dcc_type/host key.
 LEGACY_DCC_TYPE = "forma3d"
-_LEGACY_DEFAULT_RECEIPT = Path.home() / ".dcc-mcp" / "receipts" / "forma3d.json"
 LIFECYCLE_COMMANDS = frozenset(
     {"doctor", "install", "status", "verify", "uninstall", "upgrade", "migrate"}
 )
@@ -567,15 +566,11 @@ def _read_legacy_receipt(path: Path) -> Optional[Dict[str, Any]]:
 
 
 def _legacy_receipt_path(current: Path, value: Optional[Path]) -> Path:
-    """Derive the former Forma receipt path from the current receipt path."""
-    if value is not None:
-        # Explicit --receipt: look next to it with the legacy name.
-        return value.parent / "forma3d.json"
-    env = os.environ.get("DCC_MCP_SCULTA_RECEIPT")
-    if env:
-        base = Path(env).expanduser().absolute()
-        return base.parent / "forma3d.json"
-    return _LEGACY_DEFAULT_RECEIPT
+    """Derive the former Forma receipt path from the normalized current path."""
+    # `current` is already the expanded, absolute path from _receipt_path;
+    # deriving the sibling from it keeps ~ and env-based paths consistent.
+    del value
+    return current.parent / "forma3d.json"
 
 
 def _receipt_payload(core: Mapping[str, Any], runtime: Mapping[str, Any]) -> Dict[str, Any]:
@@ -845,6 +840,21 @@ def _run_lifecycle(request: DoctorRequest) -> Dict[str, Any]:
         if legacy is None:
             raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_missing")
         _remaining(deadline)
+        if request.dry_run:
+            # A preview must not create the migrated receipt. Report the plan,
+            # keeping the same ownership validation already performed above.
+            result.update({"status": "planned", "exit_code": EXIT_OK})
+            result["steps"] = [
+                _step("migrate", "planned", "Preview the validated former Forma receipt.")
+            ]
+            result["migration"] = {
+                "migrated": False,
+                "reason": "dry_run",
+                "source": str(legacy_path),
+                "destination": str(receipt_path),
+                "owner_validated": True,
+            }
+            return result
         with _mutation_lock(receipt_path):
             if _read_receipt(receipt_path) is not None:
                 raise LifecycleFailure(EXIT_PREFLIGHT, "receipt", "receipt_raced")

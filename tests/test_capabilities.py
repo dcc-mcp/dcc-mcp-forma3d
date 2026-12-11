@@ -177,19 +177,31 @@ def test_official_commands_exercised_through_tools(fake_sculta, tmp_path):
     assert "GBNF" in grammar["spec"]
 
 
-def test_declared_tools_are_executable():
+def test_declared_tools_are_executable(fake_sculta, tmp_path):
     """Every declared skill tool resolves to an importable, executable script."""
+    # Run against the fake CLI in an isolated workspace: never inherit a real
+    # host or the developer's allowed roots, and redirect example outputs so
+    # this unmarked test cannot write artifacts (e.g. build/flange.glb).
+    import os
+
+    env = dict(os.environ)
+    env["DCC_MCP_SCULTA_ALLOWED_ROOTS"] = str(tmp_path)
     for tool in _tools():
         script = SKILL_DIR / tool["source_file"]
         assert script.is_file(), tool["name"]
+        arguments = {}
+        if tool.get("call_examples"):
+            arguments = dict(tool["call_examples"][0].get("arguments", {}))
+            for key in ("output_path", "output", "path"):
+                if key in arguments:
+                    arguments[key] = str(tmp_path / Path(arguments[key]).name)
         result = subprocess.run(
             [sys.executable, str(script)],
-            input=json.dumps(tool.get("call_examples", [{}])[0].get("arguments", {}))
-            if tool.get("call_examples")
-            else "{}",
+            input=json.dumps(arguments),
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env=env,
         )
         # Capability/status tools succeed with empty args; mutation tools reject
         # empty args with a structured JSON error, never a traceback.
