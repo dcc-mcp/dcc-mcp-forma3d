@@ -3,14 +3,14 @@ requires=["hatchling>=1.17"]
 build-backend="hatchling.build"
 
 [project]
-name="dcc-mcp-forma3d"
+name="dcc-mcp-sculta"
 version="0.2.0"
-description="DCC-MCP adapter for the Forma headless 3D modeling CLI: strict eval, verified export, and deterministic render"
+description="DCC-MCP adapter for the Sculta headless 3D modeling CLI: strict eval, verified export, and deterministic render"
 readme="README.md"
 requires-python=">=3.7"
 license={text="MIT"}
 authors=[{name="loonghao",email="hal.long@outlook.com"}]
-keywords=["forma","cad","3d-modeling","headless","dcc","mcp","automation"]
+keywords=["sculta","cad","3d-modeling","headless","dcc","mcp","automation"]
 classifiers=[
   "Development Status :: 4 - Beta",
   "License :: OSI Approved :: MIT License",
@@ -27,9 +27,9 @@ classifiers=[
 dependencies=["dcc-mcp-core>=0.22.2,<1.0.0","importlib-metadata>=4.13,<7; python_version<'3.8'"]
 
 [project.urls]
-Homepage="https://github.com/dcc-mcp/dcc-mcp-forma3d"
-Repository="https://github.com/dcc-mcp/dcc-mcp-forma3d"
-Issues="https://github.com/dcc-mcp/dcc-mcp-forma3d/issues"
+Homepage="https://github.com/dcc-mcp/dcc-mcp-sculta"
+Repository="https://github.com/dcc-mcp/dcc-mcp-sculta"
+Issues="https://github.com/dcc-mcp/dcc-mcp-sculta/issues"
 
 [project.optional-dependencies]
 test=[
@@ -52,14 +52,14 @@ dev=[
 ]
 
 [project.scripts]
-dcc-mcp-forma3d="dcc_mcp_forma3d.server:main"
+dcc-mcp-sculta="dcc_mcp_sculta.server:main"
 
 [project.entry-points."dcc_mcp.adapters"]
-forma3d="dcc_mcp_forma3d:Forma3dMcpServer"
+sculta="dcc_mcp_sculta:ScultaMcpServer"
 
 [tool.hatch.build.targets.wheel]
-packages=["src/dcc_mcp_forma3d"]
-artifacts=["src/dcc_mcp_forma3d/skills/**"]
+packages=["src/dcc_mcp_sculta"]
+artifacts=["src/dcc_mcp_sculta/skills/**"]
 
 [tool.hatch.build.targets.sdist]
 exclude=["docs/**/*.png", "docs/**/*.svg", "docs/**/*.webp"]
@@ -67,7 +67,7 @@ exclude=["docs/**/*.png", "docs/**/*.svg", "docs/**/*.webp"]
 [tool.pytest.ini_options]
 testpaths=["tests"]
 pythonpath=["src","."]
-markers=["forma: requires a real Forma CLI"]
+markers=["sculta: requires a real Sculta CLI"]
 
 [tool.ruff.lint]
 select=["E","F","I","B"]

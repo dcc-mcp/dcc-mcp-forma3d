@@ -1,4 +1,4 @@
-"""Machine-readable Forma CLI compatibility matrix.
+"""Machine-readable Sculta CLI compatibility matrix.
 
 The matrix lives in ``compat_matrix.json`` next to this module so the service-side
 checks (this module) and the lifecycle checks (``doctor.py``) read one source of
@@ -26,17 +26,17 @@ STATUS_MESSAGES = {
     TOO_OLD: "below the supported range",
     TOO_NEW: "above the supported range",
     UNLISTED: "inside the covered span but not in any declared range",
-    UNKNOWN: "not recognised as a Forma version",
+    UNKNOWN: "not recognised as a Sculta version",
 }
 
-# Forma reports a semantic version: `forma 0.4.6`.
+# Sculta reports a semantic version: `sculta 0.4.6`.
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
 
 Version = Tuple[int, int, int]
 
 
 def parse_version(value: str) -> Optional[Version]:
-    """Parse a semantic ``MAJOR.MINOR.PATCH`` Forma version string."""
+    """Parse a semantic ``MAJOR.MINOR.PATCH`` Sculta version string."""
     if not value:
         return None
     match = _SEMVER.match(str(value).strip())
@@ -80,7 +80,7 @@ def minimum_host_version(matrix: Optional[Dict[str, Any]] = None) -> Optional[st
 
 
 def classify_host(version: str, matrix: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Classify a discovered Forma version against the matrix.
+    """Classify a discovered Sculta version against the matrix.
 
     The result is machine readable and is embedded verbatim in the doctor and
     verify reports, so callers can gate on ``status`` instead of parsing prose.
@@ -144,16 +144,19 @@ def unsupported_reason(verdict: Dict[str, Any]) -> str:
     version = verdict.get("version") or "unknown"
     status = verdict.get("status")
     if status == UNKNOWN:
-        return "Forma reported an unrecognised version %r; supported range: %s" % (version, covered)
+        return "Sculta reported an unrecognised version %r; supported range: %s" % (
+            version,
+            covered,
+        )
     if status == TOO_NEW:
         return (
-            "Forma %s is newer than the verified compatibility matrix (supported: %s); "
+            "Sculta %s is newer than the verified compatibility matrix (supported: %s); "
             "the CLI surface may have moved, so the adapter refuses to run unverified"
             % (version, covered)
         )
     if status == UNLISTED:
         return (
-            "Forma %s is not listed in the verified compatibility matrix (supported: %s); "
+            "Sculta %s is not listed in the verified compatibility matrix (supported: %s); "
             "the adapter refuses to run unverified" % (version, covered)
         )
-    return "Forma %s is unsupported; supported range: %s" % (version, covered)
+    return "Sculta %s is unsupported; supported range: %s" % (version, covered)

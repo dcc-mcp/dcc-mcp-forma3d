@@ -1,6 +1,6 @@
 tools:
   - name: get_status
-    description: Verify the Forma CLI, version, host-matrix verdict, workspace roots, and runtime limits.
+    description: Verify the Sculta CLI, version, host-matrix verdict, workspace roots, and runtime limits.
     source_file: scripts/get_status.py
     input_schema: {type: object, properties: {}, additionalProperties: false}
     output_schema: {type: object}
@@ -11,7 +11,7 @@ tools:
     annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}
 
   - name: get_capabilities
-    description: Report the Forma CLI commands, export formats, views, and units the adapter supports.
+    description: Report the Sculta CLI commands, export formats, views, and units the adapter supports.
     source_file: scripts/get_capabilities.py
     input_schema: {type: object, properties: {}, additionalProperties: false}
     output_schema: {type: object}
@@ -39,13 +39,13 @@ tools:
     annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}
 
   - name: validate_model
-    description: Evaluate a Forma-Pipe script with strict manifold verification and return a structured observation.
+    description: Evaluate a Sculta-Pipe script with strict manifold verification and return a structured observation.
     source_file: scripts/validate_model.py
     input_schema:
       type: object
       required: [source]
       properties:
-        source: {type: string, minLength: 1, maxLength: 262144, description: Inline Forma-Pipe script.}
+        source: {type: string, minLength: 1, maxLength: 262144, description: Inline Sculta-Pipe script.}
         strict: {type: boolean, default: true}
         timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
       additionalProperties: false
@@ -60,7 +60,7 @@ tools:
       on-failure: [get_status]
 
   - name: export_model
-    description: Evaluate a Forma-Pipe script and export a geometry artifact with atomic staging and SHA-256 read-back.
+    description: Evaluate a Sculta-Pipe script and export a geometry artifact with atomic staging and SHA-256 read-back.
     source_file: scripts/export_model.py
     input_schema:
       type: object
@@ -89,7 +89,7 @@ tools:
       on-failure: [validate_model, get_status]
 
   - name: render_preview
-    description: Render a deterministic studio preview PNG from a Forma-Pipe script with read-back verification.
+    description: Render a deterministic studio preview PNG from a Sculta-Pipe script with read-back verification.
     source_file: scripts/render_preview.py
     input_schema:
       type: object
@@ -115,7 +115,7 @@ tools:
       on-failure: [validate_model, get_capabilities]
 
   - name: write_model_source
-    description: Create a new bounded self-contained .forma source file inside configured workspace roots and verify exact bytes. Reject existing files, traversal, and oversize input.
+    description: Create a new bounded self-contained .sculta source file inside configured workspace roots and verify exact bytes. Reject existing files, traversal, and oversize input.
     source_file: scripts/write_model_source.py
     input_schema:
       type: object
@@ -130,3 +130,66 @@ tools:
     enforce_thread_affinity: true
     timeout_hint_secs: 10
     annotations: {read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false, deferred_hint: false}
+
+  - name: lint_model
+    description: Run deterministic Sculta craftsmanship lint and pairwise contact graph over a Sculta-Pipe script without mutating state.
+    source_file: scripts/lint_model.py
+    input_schema:
+      type: object
+      required: [source]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144, description: Inline Sculta-Pipe script.}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [get_status]
+
+  - name: draw_blueprint
+    description: Draw a dimensioned SVG engineering blueprint from a Sculta-Pipe script with atomic staging and read-back verification.
+    source_file: scripts/draw_blueprint.py
+    input_schema:
+      type: object
+      required: [source, output_path]
+      properties:
+        source: {type: string, minLength: 1, maxLength: 262144}
+        output_path: {type: string, minLength: 1}
+        unit: {type: string, enum: [m, cm, mm, um, in, ft], default: m}
+        strict: {type: boolean, default: true}
+        scene: {type: boolean, default: false}
+        overwrite: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 1800, default: 600}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 1800
+    annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false, deferred_hint: true}
+    next-tools:
+      on-failure: [validate_model, get_capabilities]
+
+  - name: get_spec
+    description: Read the official Sculta language spec or GBNF grammar from the CLI for authoritative capability reference.
+    source_file: scripts/get_spec.py
+    input_schema:
+      type: object
+      properties:
+        topic: {type: string, enum: [deform, curves, uv, remesh, scene]}
+        gbnf: {type: boolean, default: false}
+        timeout_secs: {type: number, minimum: 1, maximum: 300, default: 30}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: sync
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 30
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: false}

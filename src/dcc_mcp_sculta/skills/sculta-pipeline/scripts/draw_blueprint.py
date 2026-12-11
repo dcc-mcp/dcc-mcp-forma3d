@@ -1,19 +1,18 @@
-"""Evaluate a Forma-Pipe script and export a verified geometry artifact."""
+"""Draw a dimensioned SVG blueprint from a Sculta-Pipe script."""
 
 import json
 import sys
 
-from _common import FormaBridge, emit, fail
+from _common import ScultaBridge, emit, fail
 
 
 def main():
     try:
         args = json.load(sys.stdin)
-        result = FormaBridge().export_model(
+        result = ScultaBridge().draw_blueprint(
             args["source"],
             args["output_path"],
             unit=args.get("unit", "m"),
-            format=args.get("format", "glb"),
             strict=args.get("strict", True),
             scene=args.get("scene", False),
             overwrite=args.get("overwrite", False),

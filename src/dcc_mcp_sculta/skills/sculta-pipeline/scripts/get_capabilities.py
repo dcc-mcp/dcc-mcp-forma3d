@@ -1,4 +1,4 @@
-"""Report the Forma CLI surface the adapter relies on."""
+"""Report the Sculta CLI surface the adapter relies on."""
 
 from _common import emit, fail
 
@@ -14,7 +14,7 @@ def main():
                 "strict_manifold": True,
                 "inspect_native_only": True,
                 "mcp_note": (
-                    "Forma has its own forma-mcp; this adapter wraps the CLI "
+                    "Sculta has its own sculta-mcp; this adapter wraps the CLI "
                     "and does not start a second MCP server by default."
                 ),
             }
