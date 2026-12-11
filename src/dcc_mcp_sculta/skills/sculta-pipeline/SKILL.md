@@ -12,7 +12,7 @@ metadata:
   dcc-mcp:
     dcc: sculta
     layer: domain
-    version: "0.2.0"  # x-release-please-version
+    version: "0.3.0"  # x-release-please-version
     tags: [sculta, cad, 3d-modeling, headless, pipeline]
     search-hint: >-
       Sculta status capabilities inspect GLB STL export render PNG strict manifold
